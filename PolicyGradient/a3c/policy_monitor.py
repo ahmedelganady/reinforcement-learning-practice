@@ -2,9 +2,12 @@ import sys
 import os
 import itertools
 import collections
+import logging
 import numpy as np
 import tensorflow as tf
 import time
+
+logger = logging.getLogger(__name__)
 
 from inspect import getsourcefile
 current_path = os.path.dirname(os.path.abspath(getsourcefile(lambda:0)))
@@ -45,10 +48,7 @@ class PolicyMonitor(object):
 
     self.checkpoint_path = os.path.abspath(os.path.join(summary_writer.get_logdir(), "../checkpoints/model"))
 
-    try:
-      os.makedirs(self.video_dir)
-    except FileExistsError:
-      pass
+    os.makedirs(self.video_dir, exist_ok=True)
 
     # Local policy net
     with tf.variable_scope("policy_eval"):
@@ -91,7 +91,11 @@ class PolicyMonitor(object):
       self.summary_writer.flush()
 
       if self.saver is not None:
-        self.saver.save(sess, self.checkpoint_path)
+        try:
+          self.saver.save(sess, self.checkpoint_path)
+        except Exception as e:
+          logger.error("Failed to save checkpoint at step %d: %s", global_step, e)
+          raise
 
       tf.logging.info("Eval results at step {}: total_reward {}, episode_length {}".format(global_step, total_reward, episode_length))
 
@@ -108,3 +112,7 @@ class PolicyMonitor(object):
         time.sleep(eval_every)
     except tf.errors.CancelledError:
       return
+    except Exception as e:
+      logger.error("Policy monitor error during evaluation: %s", e, exc_info=True)
+      coord.request_stop(e)
+      raise

@@ -25,4 +25,9 @@ class StateProcessor():
             A processed [84, 84, 1] state representing grayscale values.
         """
         sess = sess or tf.get_default_session()
+        if sess is None:
+            raise RuntimeError(
+                "No TensorFlow session provided and no default session is active. "
+                "Pass a session explicitly or run within a tf.Session() context."
+            )
         return sess.run(self.output, { self.input_state: state })
