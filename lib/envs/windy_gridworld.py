@@ -1,25 +1,11 @@
-import io
-import gym
 import numpy as np
-import sys
 
 from . import discrete
-
-UP = 0
-RIGHT = 1
-DOWN = 2
-LEFT = 3
+from .constants import UP, RIGHT, DOWN, LEFT
 
 class WindyGridworldEnv(discrete.DiscreteEnv):
 
     metadata = {'render.modes': ['human', 'ansi']}
-
-    def _limit_coordinates(self, coord):
-        coord[0] = min(coord[0], self.shape[0] - 1)
-        coord[0] = max(coord[0], 0)
-        coord[1] = min(coord[1], self.shape[1] - 1)
-        coord[1] = max(coord[1], 0)
-        return coord
 
     def _calculate_transition_prob(self, current, delta, winds):
         new_position = np.array(current) + np.array(delta) + np.array([-1, 0]) * winds[tuple(current)]
@@ -55,30 +41,10 @@ class WindyGridworldEnv(discrete.DiscreteEnv):
 
         super(WindyGridworldEnv, self).__init__(nS, nA, P, isd)
 
+    def _get_cell_char(self, s, position):
+        if position == (3, 7):
+            return " T "
+        return " o "
+
     def render(self, mode='human', close=False):
-        self._render(mode, close)
-
-    def _render(self, mode='human', close=False):
-        if close:
-            return
-
-        outfile = io.StringIO() if mode == 'ansi' else sys.stdout
-
-        for s in range(self.nS):
-            position = np.unravel_index(s, self.shape)
-            # print(self.s)
-            if self.s == s:
-                output = " x "
-            elif position == (3,7):
-                output = " T "
-            else:
-                output = " o "
-
-            if position[1] == 0:
-                output = output.lstrip()
-            if position[1] == self.shape[1] - 1:
-                output = output.rstrip()
-                output += "\n"
-
-            outfile.write(output)
-        outfile.write("\n")
+        self._render_grid(mode, close)
