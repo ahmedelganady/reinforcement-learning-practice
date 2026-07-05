@@ -1,11 +1,14 @@
 import gym
 from gym.wrappers import Monitor
 import itertools
+import logging
 import numpy as np
 import os
 import random
 import sys
 import tensorflow as tf
+
+logger = logging.getLogger(__name__)
 
 if "../" not in sys.path:
   sys.path.append("../")
@@ -261,7 +264,14 @@ def deep_q_learning(sess,
     latest_checkpoint = tf.train.latest_checkpoint(checkpoint_dir)
     if latest_checkpoint:
         print("Loading model checkpoint {}...\n".format(latest_checkpoint))
-        saver.restore(sess, latest_checkpoint)
+        try:
+            saver.restore(sess, latest_checkpoint)
+        except (tf.errors.NotFoundError, tf.errors.DataLossError) as e:
+            logger.error("Failed to restore checkpoint %s: %s", latest_checkpoint, e)
+            raise RuntimeError(
+                "Checkpoint '{}' is corrupt or incomplete. "
+                "Remove it and restart, or provide a valid checkpoint.".format(latest_checkpoint)
+            ) from e
 
     total_t = sess.run(tf.contrib.framework.get_global_step())
 
@@ -381,7 +391,10 @@ def deep_q_learning(sess,
             episode_lengths=stats.episode_lengths[:i_episode+1],
             episode_rewards=stats.episode_rewards[:i_episode+1])
 
-    env.monitor.close()
+    try:
+        env.monitor.close()
+    except Exception as e:
+        logger.warning("Failed to close environment monitor: %s", e)
     return stats
 
 

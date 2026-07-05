@@ -4,12 +4,15 @@ import unittest
 import gym
 import sys
 import os
+import logging
 import numpy as np
 import tensorflow as tf
 import itertools
 import shutil
 import threading
 import multiprocessing
+
+logger = logging.getLogger(__name__)
 
 from inspect import getsourcefile
 current_path = os.path.dirname(os.path.abspath(getsourcefile(lambda:0)))
@@ -61,7 +64,13 @@ CHECKPOINT_DIR = os.path.join(MODEL_DIR, "checkpoints")
 
 # Optionally empty model directory
 if FLAGS.reset:
-  shutil.rmtree(MODEL_DIR, ignore_errors=True)
+  try:
+    shutil.rmtree(MODEL_DIR)
+  except FileNotFoundError:
+    pass
+  except OSError as e:
+    logger.error("Failed to remove model directory %s: %s", MODEL_DIR, e)
+    raise
 
 if not os.path.exists(CHECKPOINT_DIR):
   os.makedirs(CHECKPOINT_DIR)
@@ -135,4 +144,8 @@ with tf.Session() as sess:
   monitor_thread.start()
 
   # Wait for all workers to finish
-  coord.join(worker_threads)
+  try:
+    coord.join(worker_threads)
+  except Exception as e:
+    logger.error("Training stopped due to an error in a worker thread: %s", e)
+    raise

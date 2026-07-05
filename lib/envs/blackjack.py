@@ -90,7 +90,10 @@ class BlackjackEnv(gym.Env):
         return [seed]
 
     def _step(self, action):
-        assert self.action_space.contains(action)
+        if not self.action_space.contains(action):
+            raise ValueError(
+                "Invalid action {!r}: expected 0 (stick) or 1 (hit)".format(action)
+            )
         if action:  # hit: add a card to players hand and return
             self.player.append(draw_card(self.np_random))
             if is_bust(self.player):

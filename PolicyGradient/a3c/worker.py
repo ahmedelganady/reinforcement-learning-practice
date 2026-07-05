@@ -3,8 +3,11 @@ import sys
 import os
 import itertools
 import collections
+import logging
 import numpy as np
 import tensorflow as tf
+
+logger = logging.getLogger(__name__)
 
 from inspect import getsourcefile
 current_path = os.path.dirname(os.path.abspath(getsourcefile(lambda:0)))
@@ -114,6 +117,10 @@ class Worker(object):
 
       except tf.errors.CancelledError:
         return
+      except Exception as e:
+        logger.error("%s: unexpected error: %s", self.name, e, exc_info=True)
+        coord.request_stop(e)
+        raise
 
   def _policy_net_predict(self, state, sess):
     feed_dict = { self.policy_net.states: [state] }

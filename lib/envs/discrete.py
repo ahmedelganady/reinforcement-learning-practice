@@ -43,6 +43,10 @@ class DiscreteEnv(Env):
         return int(self.s)
 
     def step(self, a):
+        if a not in range(self.nA):
+            raise ValueError(
+                "Invalid action {!r}: expected an integer in range [0, {})".format(a, self.nA)
+            )
         transitions = self.P[self.s][a]
         i = categorical_sample([t[0] for t in transitions], self.np_random)
         p, s, r, d = transitions[i]
