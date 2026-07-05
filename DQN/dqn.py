@@ -11,37 +11,14 @@ if "../" not in sys.path:
   sys.path.append("../")
 
 from lib import plotting
+from lib.atari.state_processor import StateProcessor
+from lib.atari.helpers import atari_make_initial_state, atari_make_next_state, copy_model_parameters
 from collections import deque, namedtuple
 
 env = gym.envs.make("Breakout-v0")
 
 # Atari Actions: 0 (noop), 1 (fire), 2 (left) and 3 (right) are valid actions
 VALID_ACTIONS = [0, 1, 2, 3]
-
-class StateProcessor():
-    """
-    Processes a raw Atari images. Resizes it and converts it to grayscale.
-    """
-    def __init__(self):
-        # Build the Tensorflow graph
-        with tf.variable_scope("state_processor"):
-            self.input_state = tf.placeholder(shape=[210, 160, 3], dtype=tf.uint8)
-            self.output = tf.image.rgb_to_grayscale(self.input_state)
-            self.output = tf.image.crop_to_bounding_box(self.output, 34, 0, 160, 160)
-            self.output = tf.image.resize_images(
-                self.output, [84, 84], method=tf.image.ResizeMethod.NEAREST_NEIGHBOR)
-            self.output = tf.squeeze(self.output)
-
-    def process(self, sess, state):
-        """
-        Args:
-            sess: A Tensorflow session object
-            state: A [210, 160, 3] Atari RGB State
-
-        Returns:
-            A processed [84, 84] state representing grayscale values.
-        """
-        return sess.run(self.output, { self.input_state: state })
 
 class Estimator():
     """Q-Value Estimator neural network.
@@ -146,28 +123,6 @@ class Estimator():
         if self.summary_writer:
             self.summary_writer.add_summary(summaries, global_step)
         return loss
-
-def copy_model_parameters(sess, estimator1, estimator2):
-    """
-    Copies the model parameters of one estimator to another.
-
-    Args:
-      sess: Tensorflow session instance
-      estimator1: Estimator to copy the paramters from
-      estimator2: Estimator to copy the parameters to
-    """
-    e1_params = [t for t in tf.trainable_variables() if t.name.startswith(estimator1.scope)]
-    e1_params = sorted(e1_params, key=lambda v: v.name)
-    e2_params = [t for t in tf.trainable_variables() if t.name.startswith(estimator2.scope)]
-    e2_params = sorted(e2_params, key=lambda v: v.name)
-
-    update_ops = []
-    for e1_v, e2_v in zip(e1_params, e2_params):
-        op = e2_v.assign(e1_v)
-        update_ops.append(op)
-
-    sess.run(update_ops)
-
 
 def make_epsilon_greedy_policy(estimator, nA):
     """
@@ -276,19 +231,15 @@ def deep_q_learning(sess,
     # Populate the replay memory with initial experience
     print("Populating replay memory...")
     state = env.reset()
-    state = state_processor.process(sess, state)
-    state = np.stack([state] * 4, axis=2)
+    state = atari_make_initial_state(state_processor.process(sess, state))
     for i in range(replay_memory_init_size):
         action_probs = policy(sess, state, epsilons[min(total_t, epsilon_decay_steps-1)])
         action = np.random.choice(np.arange(len(action_probs)), p=action_probs)
         next_state, reward, done, _ = env.step(VALID_ACTIONS[action])
-        next_state = state_processor.process(sess, next_state)
-        next_state = np.append(state[:,:,1:], np.expand_dims(next_state, 2), axis=2)
+        next_state = atari_make_next_state(state, state_processor.process(sess, next_state))
         replay_memory.append(Transition(state, action, reward, next_state, done))
         if done:
-            state = env.reset()
-            state = state_processor.process(sess, state)
-            state = np.stack([state] * 4, axis=2)
+            state = atari_make_initial_state(state_processor.process(sess, env.reset()))
         else:
             state = next_state
 
@@ -305,9 +256,7 @@ def deep_q_learning(sess,
         saver.save(tf.get_default_session(), checkpoint_path)
 
         # Reset the environment
-        state = env.reset()
-        state = state_processor.process(sess, state)
-        state = np.stack([state] * 4, axis=2)
+        state = atari_make_initial_state(state_processor.process(sess, env.reset()))
         loss = None
 
         # One step in the environment
@@ -335,8 +284,7 @@ def deep_q_learning(sess,
             action_probs = policy(sess, state, epsilon)
             action = np.random.choice(np.arange(len(action_probs)), p=action_probs)
             next_state, reward, done, _ = env.step(VALID_ACTIONS[action])
-            next_state = state_processor.process(sess, next_state)
-            next_state = np.append(state[:,:,1:], np.expand_dims(next_state, 2), axis=2)
+            next_state = atari_make_next_state(state, state_processor.process(sess, next_state))
 
             # If our replay memory is full, pop the first element
             if len(replay_memory) == replay_memory_size:

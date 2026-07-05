@@ -17,24 +17,9 @@ if import_path not in sys.path:
 from lib.atari.state_processor import StateProcessor
 from lib.atari import helpers as atari_helpers
 from estimators import ValueEstimator, PolicyEstimator
+from lib.atari.helpers import make_copy_params_op
 
 Transition = collections.namedtuple("Transition", ["state", "action", "reward", "next_state", "done"])
-
-
-def make_copy_params_op(v1_list, v2_list):
-  """
-  Creates an operation that copies parameters from variable in v1_list to variables in v2_list.
-  The ordering of the variables in the lists must be identical.
-  """
-  v1_list = list(sorted(v1_list, key=lambda v: v.name))
-  v2_list = list(sorted(v2_list, key=lambda v: v.name))
-
-  update_ops = []
-  for v1, v2 in zip(v1_list, v2_list):
-    op = v2.assign(v1)
-    update_ops.append(op)
-
-  return update_ops
 
 def make_train_op(local_estimator, global_estimator):
   """

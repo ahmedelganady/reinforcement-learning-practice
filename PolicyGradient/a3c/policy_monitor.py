@@ -19,7 +19,7 @@ import gym
 from lib.atari.state_processor import StateProcessor
 from lib.atari import helpers as atari_helpers
 from estimators import ValueEstimator, PolicyEstimator
-from worker import make_copy_params_op
+from lib.atari.helpers import make_copy_params_op
 
 
 class PolicyMonitor(object):

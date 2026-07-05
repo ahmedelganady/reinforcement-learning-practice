@@ -1,13 +1,7 @@
-import io
 import numpy as np
-import sys
 
 from . import discrete
-
-UP = 0
-RIGHT = 1
-DOWN = 2
-LEFT = 3
+from .constants import UP, RIGHT, DOWN, LEFT
 
 class GridworldEnv(discrete.DiscreteEnv):
     """
@@ -85,42 +79,10 @@ class GridworldEnv(discrete.DiscreteEnv):
 
         super(GridworldEnv, self).__init__(nS, nA, P, isd)
 
+    def _get_cell_char(self, s, position):
+        if s == 0 or s == self.nS - 1:
+            return " T "
+        return " o "
+
     def _render(self, mode='human', close=False):
-        """ Renders the current gridworld layout
-
-         For example, a 4x4 grid with the mode="human" looks like:
-            T  o  o  o
-            o  x  o  o
-            o  o  o  o
-            o  o  o  T
-        where x is your position and T are the two terminal states.
-        """
-        if close:
-            return
-
-        outfile = io.StringIO() if mode == 'ansi' else sys.stdout
-
-        grid = np.arange(self.nS).reshape(self.shape)
-        it = np.nditer(grid, flags=['multi_index'])
-        while not it.finished:
-            s = it.iterindex
-            y, x = it.multi_index
-
-            if self.s == s:
-                output = " x "
-            elif s == 0 or s == self.nS - 1:
-                output = " T "
-            else:
-                output = " o "
-
-            if x == 0:
-                output = output.lstrip()
-            if x == self.shape[1] - 1:
-                output = output.rstrip()
-
-            outfile.write(output)
-
-            if x == self.shape[1] - 1:
-                outfile.write("\n")
-
-            it.iternext()
+        self._render_grid(mode, close)
